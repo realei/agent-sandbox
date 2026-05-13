@@ -69,3 +69,6 @@ htmlcov/
 
 # conservation
 *.txt
+
+# Agent output
+workspace/output/

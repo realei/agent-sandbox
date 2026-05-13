@@ -42,33 +42,46 @@ sandbox rather than a chatbot with shell access.
 ```
 agent-sandbox/
 ├── README.md
+├── .env.example            # template for ANTHROPIC_API_KEY + LANGFUSE_*
 ├── setup.sh                # one-shot setup: workspace dirs + pptx skill
 ├── sandbox/
 │   └── Dockerfile          # container image definition
 └── host/
-    ├── requirements.txt    # only the anthropic SDK
+    ├── requirements.txt    # anthropic, python-dotenv, langfuse
     ├── sandbox.py          # docker lifecycle + exec wrapper
     ├── tools.py            # bash / view / create_file / str_replace
-    └── agent.py            # the agent loop itself
+    └── agent.py            # the agent loop itself (with Langfuse tracing)
 ```
 
 ## Setup
 
 ```bash
-# 1. install host dependency
+# 1. create and activate a virtual environment
+python3 -m venv .venv
+source .venv/bin/activate
+
+# 2. install host dependencies
 pip install -r host/requirements.txt
 
-# 2. build the sandbox image (one-time, ~5 min the first time)
+# 3. build the sandbox image (one-time, ~5 min the first time)
 docker build -t agent-sandbox:latest sandbox/
 
-# 3. download the pptx skill and create workspace dirs
+# 4. download the pptx skill and create workspace dirs
 bash setup.sh
 
-# 4. set your key
-export ANTHROPIC_API_KEY=sk-ant-...
+# 5. set your API keys
+cp .env.example .env
+# then edit .env and fill in:
+#   ANTHROPIC_API_KEY            (required)
+#   LANGFUSE_PUBLIC_KEY/SECRET   (optional, for tracing)
+#   LANGFUSE_HOST                (optional, defaults to cloud.langfuse.com)
 ```
 
+> Re-activate the venv in every new shell: `source .venv/bin/activate`
+
 ## Run
+
+Make sure Docker Desktop is running, then:
 
 ```bash
 python host/agent.py "Create a 5-slide presentation introducing Anthropic, \
@@ -78,6 +91,16 @@ themed around AI safety. Save it as /workspace/output/anthropic.pptx"
 You'll see each turn of the loop printed: the assistant's text, every tool
 call, and a snippet of each result. When the loop terminates, the deliverable
 will be in `workspace/output/`.
+
+## Optional: Langfuse tracing
+
+If `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set in `.env`, every run
+is recorded on the Langfuse dashboard — full conversation per turn, token
+usage per LLM call, and tool inputs/outputs. Without the keys, the SDK is a
+no-op and the agent runs normally.
+
+Sign up at https://cloud.langfuse.com (free tier works) or self-host from
+https://langfuse.com/self-hosting.
 
 ## Things to try next
 
